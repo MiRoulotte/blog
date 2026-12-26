@@ -6,22 +6,17 @@ export interface Props {
     content: unknown | unknown[];
 }
 
-interface TextMark {
-    type?: string;
+interface TiptapMark {
+    type: string;
     attrs?: Record<string, unknown>;
 }
 
-interface ContentNode {
-    type?: string;
+interface TiptapNode {
+    type: string;
     attrs?: Record<string, unknown>;
-    style?: Record<string, unknown>;
-    data?: unknown;
-    content?: unknown[];
-    marks?: TextMark[];
+    content?: TiptapNode[];
+    marks?: TiptapMark[];
     text?: string;
-    item?: string;
-    url?: string;
-    self?: boolean;
 }
 
 const isSafeUrl = (raw: unknown): raw is string => {
@@ -58,14 +53,14 @@ const getString = (value: unknown): string | undefined =>
 const getNumberOrString = (value: unknown): string | number | undefined =>
     typeof value === "string" || typeof value === "number" ? value : undefined;
 
-const getTextClasses = (style: Record<string, unknown>, marks: TextMark[] = []) => {
-    const classes: Record<string, boolean> = {
-        bold: Boolean(style.bold),
-        italic: Boolean(style.italic),
-        underline: Boolean(style.underline),
-        strikethrough: Boolean(style.strikethrough)
-    };
-    let color = getString(style.color);
+const isNode = (value: unknown): value is TiptapNode =>
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    typeof (value as { type?: unknown }).type === "string";
+
+const getTextClasses = (marks: TiptapMark[] = []) => {
+    const classes: Record<string, boolean> = {};
 
     for (const mark of marks) {
         switch (mark.type) {
@@ -79,29 +74,30 @@ const getTextClasses = (style: Record<string, unknown>, marks: TextMark[] = []) 
                 classes.underline = true;
                 break;
             case "strike":
-            case "strikethrough":
                 classes.strikethrough = true;
                 break;
-            case "textStyle":
-                color = getString(mark.attrs?.color) ?? color;
-                break;
-        }
-    }
+            case "textStyle": {
+                const color = getString(mark.attrs?.color);
 
-    if (color) {
-        classes[`color-${color}`] = true;
+                if (color) classes[`color-${color}`] = true;
+                break;
+            }
+        }
     }
 
     return classes;
 };
 
-const getMediaClasses = (
-    style: Record<string, unknown>,
-    attrs: Record<string, unknown> = {}
-): Record<string, boolean> => {
-    const aspectRatio = getString(attrs.aspectRatio ?? style.aspectRatio);
-    const cols = getNumberOrString(attrs.cols ?? style.cols);
-    const rows = getNumberOrString(attrs.rows ?? style.rows);
+const getAlignClass = (attrs: Record<string, unknown> = {}) => {
+    const align = getString(attrs.textAlign);
+
+    return align ? { [`align-${align}`]: true } : {};
+};
+
+const getMediaClasses = (attrs: Record<string, unknown> = {}): Record<string, boolean> => {
+    const aspectRatio = getString(attrs.aspectRatio);
+    const cols = getNumberOrString(attrs.cols);
+    const rows = getNumberOrString(attrs.rows);
 
     return {
         ...(aspectRatio ? { [`aspect-ratio-${aspectRatio}`]: true } : {}),
@@ -109,15 +105,6 @@ const getMediaClasses = (
         ...(rows !== undefined ? { [`row-${rows}`]: true } : {})
     };
 };
-
-const getAlignClass = (style: Record<string, unknown>, attrs: Record<string, unknown> = {}) => {
-    const align = getString(attrs.textAlign ?? attrs.align ?? style.align);
-
-    return align ? { [`align-${align}`]: true } : {};
-};
-
-const isLegacyObjectData = (value: unknown): value is Record<string, unknown> =>
-    typeof value === "object" && value !== null && !Array.isArray(value);
 
 const { content } = Astro.props;
 ---
@@ -127,59 +114,44 @@ const { content } = Astro.props;
         return content.map((item) => <Astro.self content={item} />);
     }
 
-    if (!isLegacyObjectData(content)) {
-        return null;
-    }
+    if (!isNode(content)) return null;
 
-    const node = content as ContentNode;
-    const { type, style = {}, attrs = {}, data, content: children, marks = [], ...params } = node;
-    const nestedContent = Array.isArray(children) ? children : data;
+    const { type, attrs = {}, content: children = [], marks = [], text } = content;
 
     switch (type) {
         case "doc":
-            return Array.isArray(nestedContent) ? <Astro.self content={nestedContent} /> : null;
+            return <Astro.self content={children} />;
         case "heading":
             return (
-                <h3 class="text-headline text-left" class:list={getAlignClass(style, attrs)}>
-                    <Astro.self content={nestedContent} />
+                <h3 class="text-headline text-left" class:list={getAlignClass(attrs)}>
+                    <Astro.self content={children} />
                 </h3>
             );
         case "paragraph":
             return (
-                <p class="text-normal text-justify" class:list={getAlignClass(style, attrs)}>
-                    <Astro.self content={nestedContent} />
+                <p class="text-normal text-justify" class:list={getAlignClass(attrs)}>
+                    <Astro.self content={children} />
                 </p>
             );
-        case "list":
         case "bulletList":
             return (
-                <ul class="list-disc" class:list={getAlignClass(style, attrs)}>
-                    <Astro.self content={nestedContent} />
+                <ul class="list-disc" class:list={getAlignClass(attrs)}>
+                    <Astro.self content={children} />
                 </ul>
             );
         case "orderedList":
             return (
-                <ol class="list-decimal" class:list={getAlignClass(style, attrs)}>
-                    <Astro.self content={nestedContent} />
+                <ol class="list-decimal" class:list={getAlignClass(attrs)}>
+                    <Astro.self content={children} />
                 </ol>
             );
         case "listItem": {
-            const items = Array.isArray(nestedContent)
-                ? nestedContent.flatMap((child) => {
-                      if (
-                          isLegacyObjectData(child) &&
-                          child.type === "paragraph" &&
-                          Array.isArray(child.content)
-                      ) {
-                          return child.content;
-                      }
-
-                      return [child];
-                  })
-                : nestedContent;
+            const items = children.flatMap((child) =>
+                child.type === "paragraph" && child.content ? child.content : [child]
+            );
 
             return (
-                <li class="text-normal ml-8 text-left" class:list={getTextClasses(style, marks)}>
+                <li class="text-normal ml-8 text-left">
                     <Astro.self content={items} />
                 </li>
             );
@@ -187,7 +159,7 @@ const { content } = Astro.props;
         case "blockquote":
             return (
                 <blockquote class="border-border border-l-2 pl-4 italic">
-                    <Astro.self content={nestedContent} />
+                    <Astro.self content={children} />
                 </blockquote>
             );
         case "hardBreak":
@@ -195,25 +167,17 @@ const { content } = Astro.props;
         case "horizontalRule":
             return <hr class="border-border my-2 w-full" />;
         case "image": {
-            const legacyData = isLegacyObjectData(data) ? data : {};
-            const imageUrl = attrs.src ?? attrs.url ?? legacyData.url;
-            const caption = getString(attrs.caption ?? attrs.alt ?? legacyData.caption);
+            const imageUrl = attrs.src;
+            const caption = getString(attrs.caption ?? attrs.alt);
 
             if (!isSafeUrl(imageUrl)) return null;
 
-            return (
-                <Image
-                    url={imageUrl}
-                    caption={caption}
-                    class:list={getMediaClasses(style, attrs)}
-                />
-            );
+            return <Image url={imageUrl} caption={caption} class:list={getMediaClasses(attrs)} />;
         }
         case "video": {
-            const legacyData = isLegacyObjectData(data) ? data : {};
-            const videoUrl = attrs.src ?? attrs.url ?? legacyData.url;
-            const title = getString(attrs.title ?? legacyData.title);
-            const thumbnail = getString(attrs.thumbnail ?? legacyData.thumbnail);
+            const videoUrl = attrs.src ?? attrs.url;
+            const title = getString(attrs.title);
+            const thumbnail = getString(attrs.thumbnail);
 
             if (!isSafeUrl(videoUrl)) return null;
 
@@ -222,29 +186,26 @@ const { content } = Astro.props;
                     url={videoUrl}
                     title={title}
                     thumbnail={isSafeUrl(thumbnail) ? thumbnail : undefined}
-                    class:list={getMediaClasses(style, attrs)}
+                    class:list={getMediaClasses(attrs)}
                 />
             );
         }
         case "mosaic": {
-            const template = getNumberOrString(attrs.template ?? style.template);
+            const template = getNumberOrString(attrs.template);
 
             return (
                 <div
                     class="mosaic"
                     class:list={template !== undefined ? { [`template-${template}`]: true } : {}}>
-                    <Astro.self content={nestedContent} />
+                    <Astro.self content={children} />
                 </div>
             );
         }
         case "text": {
-            const text = getString(params.text);
-
             if (!text) return null;
-            if (text.trim() === "/n") return <br />;
 
             const linkMark = marks.find((mark) => mark.type === "link");
-            const classes = getTextClasses(style, marks);
+            const classes = getTextClasses(marks);
             const hasClasses = Object.values(classes).some(Boolean);
 
             if (linkMark && isSafeUrl(linkMark.attrs?.href)) {
@@ -264,41 +225,8 @@ const { content } = Astro.props;
 
             return hasClasses ? <span class:list={classes}>{text}</span> : text;
         }
-        default: {
-            if (isSafeUrl(params.url)) {
-                const target = params.self !== false ? "_self" : "_blank";
-
-                return (
-                    <a
-                        href={params.url}
-                        target={target}
-                        rel={target === "_blank" ? "noopener noreferrer" : undefined}
-                        class="link"
-                        class:list={getTextClasses(style, marks)}>
-                        {params.text}
-                    </a>
-                );
-            } else if (params.item) {
-                return (
-                    <li
-                        class="text-normal ml-8 text-left"
-                        class:list={getTextClasses(style, marks)}>
-                        {params.item}
-                    </li>
-                );
-            } else if (params.text && params.text.trim() === "/n") {
-                return <br />;
-            } else if (params.text) {
-                const classes = getTextClasses(style, marks);
-
-                if (Object.values(classes).some(Boolean)) {
-                    return <span class:list={classes}>{params.text}</span>;
-                }
-                return params.text;
-            }
-
+        default:
             return null;
-        }
     }
 }}
 
