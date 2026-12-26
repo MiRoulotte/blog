@@ -6,11 +6,15 @@ interface Props {
 }
 
 const Component = ({ url, caption }: Props) => {
-    const clickCallback = (ev: MouseEvent) => {
-        const lightbox = (ev.currentTarget as HTMLElement).closest(".lightbox")!;
+    const close = (lightbox: Element | null) => {
+        if (!lightbox) return;
 
-        document.body.removeChild(lightbox);
+        lightbox.remove();
         document.body.style.overflow = "";
+    };
+
+    const clickCallback = (ev: MouseEvent) => {
+        close((ev.currentTarget as HTMLElement).closest(".lightbox"));
     };
 
     return (
@@ -23,7 +27,7 @@ const Component = ({ url, caption }: Props) => {
             <div className="animate-clip-bottom animation-delay-500 block w-full content-center overflow-hidden">
                 <img
                     src={url}
-                    alt={caption}
+                    alt={caption ?? ""}
                     decoding="async"
                     className="img bg-muted mx-auto aspect-auto h-auto max-h-full w-auto max-w-full object-contain"
                 />
@@ -37,9 +41,9 @@ const Component = ({ url, caption }: Props) => {
             )}
             <button
                 onClick={clickCallback}
+                type="button"
                 className="button button-fill-primary animate-clip-left absolute top-3 right-3"
-                aria-label="Cerrar imagen ampliada"
-                tabIndex={-1}>
+                aria-label="Cerrar imagen ampliada">
                 <i className="ibm-close" aria-hidden="true"></i>
             </button>
         </div>
@@ -50,7 +54,17 @@ export const mount = ({ url, caption }: Props) => {
     const wrapper = document.createElement("template");
 
     render(<Component url={url} caption={caption} />, wrapper);
-    return wrapper.children[0] as HTMLElement;
+    const lightbox = wrapper.children[0] as HTMLElement;
+    const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === "Escape") {
+            lightbox.remove();
+            document.body.style.overflow = "";
+            document.removeEventListener("keydown", onKeyDown);
+        }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return lightbox;
 };
 
 export default Component;

@@ -34,8 +34,7 @@ const navTrips =
         href="/"
         target="_self"
         class="mi-roulotte-icon text-foreground hover:text-gray-100-hover dark:hover:text-gray-10-hover mr-auto inline-block h-14 w-14 content-center"
-        aria-label="Mi Roulotte - Volver al inicio"
-        tabindex="-1">
+        aria-label="Mi Roulotte - Volver al inicio">
         <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 600 490.98"
@@ -55,8 +54,7 @@ const navTrips =
                 role="menuitem"
                 href="/#inicio"
                 target="_self"
-                class="button button-muted max-md:w-full max-md:justify-start max-md:p-0 max-md:text-2xl max-md:font-semibold"
-                tabindex="-1">
+                class="button button-muted max-md:w-full max-md:justify-start max-md:p-0 max-md:text-2xl max-md:font-semibold">
                 <span>Inicio</span>
             </a>
             <div
@@ -66,8 +64,7 @@ const navTrips =
                 <a
                     href="/#viajes"
                     target="_self"
-                    class="button button-muted group-has-[.button-primary]/alt:text-primary group-has-[.button-primary]/alt:hover:text-primary-hover max-md:w-full max-md:justify-start max-md:p-0 max-md:text-2xl max-md:font-semibold"
-                    tabindex="-1">
+                    class="button button-muted group-has-[.button-primary]/alt:text-primary group-has-[.button-primary]/alt:hover:text-primary-hover max-md:w-full max-md:justify-start max-md:p-0 max-md:text-2xl max-md:font-semibold">
                     <span>Viajes</span>
                     <i class="ibm-chevron-down max-md:hidden" aria-hidden="true"></i>
                 </a>
@@ -77,8 +74,7 @@ const navTrips =
                             <a
                                 href={`/${slug}`}
                                 target="_self"
-                                class="button button-muted w-full justify-start text-left max-md:w-full max-md:justify-start max-md:p-0"
-                                tabindex="-1">
+                                class="button button-muted w-full justify-start text-left max-md:w-full max-md:justify-start max-md:p-0">
                                 <span>{label}</span>
                             </a>
                         ))}
@@ -89,8 +85,7 @@ const navTrips =
                 role="menuitem"
                 href="/#brico-cv"
                 target="_self"
-                class="button button-muted max-md:w-full max-md:justify-start max-md:p-0 max-md:text-2xl max-md:font-semibold"
-                tabindex="-1">
+                class="button button-muted max-md:w-full max-md:justify-start max-md:p-0 max-md:text-2xl max-md:font-semibold">
                 <span>Brico-CV</span>
             </a>
         </nav>
@@ -99,8 +94,7 @@ const navTrips =
         class="menu-toggle button button-primary -mr-4.5 transition-[color,rotate] duration-[150ms,500ms] group-data-expanded:rotate-90 md:hidden"
         aria-expanded="false"
         aria-controls="main-menu"
-        aria-label="Abrir menú principal"
-        tabindex="-1">
+        aria-label="Abrir menú principal">
         <i class="ibm-menu" aria-hidden="true"></i>
     </button>
 </header>
@@ -117,21 +111,26 @@ const navTrips =
     const toggleButton = header.querySelector<HTMLButtonElement>(".menu-toggle")!;
     let responsive = false;
 
+    const normalize = (path: string) => path.replace(/\/+$/, "") || "/";
     const clickCallbackLinks = () => {
         header.removeAttribute("data-expanded");
+        toggleButton.setAttribute("aria-expanded", "false");
     };
     const clickCallbackToggle = () => {
         header.toggleAttribute("data-expanded");
         toggleButton.setAttribute("aria-expanded", header.hasAttribute("data-expanded").toString());
     };
     const hashchangeCallback = () => {
+        const currentPath = normalize(window.location.pathname);
+
         for (const link of links) {
             const url = new URL(link.href);
+            const linkPath = normalize(url.pathname);
+            const isExactMatch = currentPath === linkPath && window.location.hash === url.hash;
+            const isNestedTripMatch =
+                linkPath !== "/" && url.hash === "" && currentPath.startsWith(`${linkPath}/`);
 
-            if (
-                window.location.pathname.includes(url.pathname) &&
-                window.location.hash === url.hash
-            ) {
+            if (isExactMatch || isNestedTripMatch) {
                 link.classList.replace("button-muted", "button-primary");
             } else {
                 link.classList.replace("button-primary", "button-muted");
@@ -141,6 +140,7 @@ const navTrips =
     const resizeCallback = () => {
         if (window.innerWidth >= 48 * 16 && responsive) {
             header.removeAttribute("data-expanded");
+            toggleButton.setAttribute("aria-expanded", "false");
             links.forEach((e) => e.removeEventListener("click", clickCallbackLinks));
             toggleButton.removeEventListener("click", clickCallbackToggle);
             responsive = false;

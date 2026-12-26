@@ -20,7 +20,7 @@ const normalizedStages = stages.map((stage) => ({
 const currentStage = normalizedStages.findIndex(({ url }) => currentPath === url);
 ---
 
-{currentStage === -1 ? (
+{normalizedStages.length === 0 ? null : currentStage === -1 ? (
     <>
         <section
             {id}
@@ -35,12 +35,13 @@ const currentStage = normalizedStages.findIndex(({ url }) => currentPath === url
                 tabindex="-1">
                 <div class="stages flex w-max flex-row items-start justify-start gap-[calc(var(--space)*4)] px-(--space-x)">
                     {normalizedStages.map(({ title, image, url }) => (
-                        <a href={url} class="card snap-start" tabindex="-1">
+                        <a href={url} class="card snap-start">
                             <div class="image">
                                 {image && (
                                     <img
                                         src={image}
                                         alt={title}
+                                        loading="lazy"
                                         decoding="async"
                                         class="img"
                                         aria-hidden="true"
@@ -56,15 +57,13 @@ const currentStage = normalizedStages.findIndex(({ url }) => currentPath === url
                 <button
                     class="button prev button-fill-primary"
                     aria-label="Ir a la etapa anterior"
-                    aria-controls="stages-scroll-container"
-                    tabindex="-1">
+                    aria-controls="stages-scroll-container">
                     <i class="ibm-chevron-left" aria-hidden="true" />
                 </button>
                 <button
                     class="button next button-fill-primary"
                     aria-label="Ir a la etapa siguiente"
-                    aria-controls="stages-scroll-container"
-                    tabindex="-1">
+                    aria-controls="stages-scroll-container">
                     <i class="ibm-chevron-right" aria-hidden="true" />
                 </button>
             </div>
@@ -124,16 +123,14 @@ const currentStage = normalizedStages.findIndex(({ url }) => currentPath === url
             <a
                 href={normalizedStages[currentStage - 1]!.url}
                 class="button prev button-fill-primary"
-                aria-label="Ir a la etapa anterior"
-                tabindex="-1">
+                aria-label="Ir a la etapa anterior">
                 <i class="ibm-chevron-left" aria-hidden="true" />
             </a>
         ) : (
             <a
                 href={currentPath.split("/").slice(0, -1).join("/") || "/"}
                 class="button home button-fill-primary"
-                aria-label="Volver al índice del viaje"
-                tabindex="-1">
+                aria-label="Volver al índice del viaje">
                 <i class="ibm-home" aria-hidden="true" />
             </a>
         )}
@@ -143,8 +140,7 @@ const currentStage = normalizedStages.findIndex(({ url }) => currentPath === url
                     <a
                         href={url}
                         class="button button-muted font-semibold max-md:hidden"
-                        aria-label={`Ir a la etapa ${i + 1}`}
-                        tabindex="-1">
+                        aria-label={`Ir a la etapa ${i + 1}`}>
                         {i + 1}
                     </a>
                 ) : (
@@ -161,8 +157,7 @@ const currentStage = normalizedStages.findIndex(({ url }) => currentPath === url
             <a
                 href={normalizedStages[currentStage + 1]!.url}
                 class="button next button-fill-primary"
-                aria-label="Ir a la etapa siguiente"
-                tabindex="-1">
+                aria-label="Ir a la etapa siguiente">
                 <i class="ibm-chevron-right" aria-hidden="true" />
             </a>
         ) : (

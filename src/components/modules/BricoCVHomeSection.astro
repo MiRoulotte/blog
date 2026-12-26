@@ -68,20 +68,22 @@ if (youtubeToken) {
             )}
         </div>
     </div>
-    <button
-        class="prev button button-fill-primary animate-clip-right animation-delay-500 absolute top-1/2 left-(--space-x) z-10 -translate-y-1/2"
-        aria-label="Vídeo anterior"
-        aria-controls="video-scroller"
-        tabindex="-1">
-        <i class="ibm-chevron-left" aria-hidden="true"></i>
-    </button>
-    <button
-        class="next button button-fill-primary animate-clip-left animation-delay-500 absolute top-1/2 right-(--space-x) z-10 -translate-y-1/2"
-        aria-label="Siguiente vídeo"
-        aria-controls="video-scroller"
-        tabindex="-1">
-        <i class="ibm-chevron-right" aria-hidden="true"></i>
-    </button>
+    {data.length > 1 && (
+        <>
+            <button
+                class="prev button button-fill-primary animate-clip-right animation-delay-500 absolute top-1/2 left-(--space-x) z-10 -translate-y-1/2"
+                aria-label="Vídeo anterior"
+                aria-controls="video-scroller">
+                <i class="ibm-chevron-left" aria-hidden="true" />
+            </button>
+            <button
+                class="next button button-fill-primary animate-clip-left animation-delay-500 absolute top-1/2 right-(--space-x) z-10 -translate-y-1/2"
+                aria-label="Siguiente vídeo"
+                aria-controls="video-scroller">
+                <i class="ibm-chevron-right" aria-hidden="true" />
+            </button>
+        </>
+    )}
 </section>
 
 <script>
@@ -123,9 +125,9 @@ if (youtubeToken) {
     };
 
     section
-        .querySelector<HTMLButtonElement>(".prev")!
-        .addEventListener("click", clickCallbackPrevVideo);
+        .querySelector<HTMLButtonElement>(".prev")
+        ?.addEventListener("click", clickCallbackPrevVideo);
     section
-        .querySelector<HTMLButtonElement>(".next")!
-        .addEventListener("click", clickCallbackNextVideo);
+        .querySelector<HTMLButtonElement>(".next")
+        ?.addEventListener("click", clickCallbackNextVideo);
 </script>

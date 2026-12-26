@@ -59,7 +59,7 @@ const { trips: data } = Astro.props;
                         href={`/${slug}`}
                         class="button button-outline-primary"
                         aria-label={`Ver más sobre el viaje a ${name}`}
-                        tabindex="-1">
+                        tabindex={i === 0 ? undefined : -1}>
                         <span>Ver más</span>
                     </a>
                     {videoUrl && (
@@ -69,7 +69,7 @@ const { trips: data } = Astro.props;
                             rel="noopener noreferrer"
                             class="button button-fill-primary"
                             aria-label={`Ver video del viaje a ${name}`}
-                            tabindex="-1">
+                            tabindex={i === 0 ? undefined : -1}>
                             <i class="ibm-video" aria-hidden="true" />
                         </a>
                     )}
@@ -87,6 +87,7 @@ const { trips: data } = Astro.props;
                     <img
                         src={cover.url}
                         alt={cover.alt ?? `Paisaje de ${name}, ${new Date(date).getFullYear()}`}
+                        loading={i === 0 ? "eager" : "lazy"}
                         decoding="async"
                         class="h-full w-full scale-105 object-cover object-center transition-transform duration-300 md:group-hover:scale-115 md:group-hover:transition-[scale]"
                     />
@@ -97,14 +98,12 @@ const { trips: data } = Astro.props;
     <div class="controls animation-delay-[375ms] animate-fade md:animate-clip-left md:animation-delay-1000 absolute right-0 bottom-0 z-10 flex flex-row items-center justify-end md:right-(--space-x) md:bottom-(--space-y)">
         <button
             class="prev button button-fill-primary md:bg-background md:hover:bg-background-hover md:text-foreground max-md:hidden"
-            aria-label="Viaje anterior"
-            tabindex="-1">
+            aria-label="Viaje anterior">
             <i class="ibm-chevron-left" aria-hidden="true"></i>
         </button>
         <button
             class="next button button-fill-primary md:bg-background md:hover:bg-background-hover md:text-foreground"
-            aria-label="Siguiente viaje"
-            tabindex="-1">
+            aria-label="Siguiente viaje">
             <i class="ibm-chevron-right" aria-hidden="true"></i>
         </button>
     </div>
@@ -151,32 +150,44 @@ const { trips: data } = Astro.props;
         }
     };
 
+    const setSlideState = (slideIndex: number, selected: boolean) => {
+        [subtitles, titles, titlesLabels, contents, images].forEach((list) => {
+            const el = list.at(slideIndex);
+
+            el?.classList.toggle("selected", selected);
+            el?.setAttribute("aria-hidden", selected ? "false" : "true");
+        });
+
+        contents
+            .at(slideIndex)
+            ?.querySelectorAll<HTMLAnchorElement>("a")
+            .forEach((link) => {
+                if (selected) {
+                    link.removeAttribute("tabindex");
+                } else {
+                    link.setAttribute("tabindex", "-1");
+                }
+            });
+    };
+
     // Click listener
     const clickCallbackPrevTrip = () => {
-        if (subtitles.length === 0) return;
+        if (subtitles.length <= 1) return;
 
         const newIndex = index - 1 >= 0 ? index - 1 : subtitles.length - 1;
 
-        [subtitles, titles, titlesLabels, contents, images].forEach((e) => {
-            e.at(index)?.classList.remove("selected");
-            e.at(index)?.setAttribute("aria-hidden", "true");
-            e.at(newIndex)?.classList.add("selected");
-            e.at(newIndex)?.setAttribute("aria-hidden", "false");
-        });
+        setSlideState(index, false);
+        setSlideState(newIndex, true);
         index = newIndex;
     };
 
     const clickCallbackNextTrip = () => {
-        if (subtitles.length === 0) return;
+        if (subtitles.length <= 1) return;
 
         const newIndex = index + 1 >= subtitles.length ? 0 : index + 1;
 
-        [subtitles, titles, titlesLabels, contents, images].forEach((e) => {
-            e.at(index)?.classList.remove("selected");
-            e.at(index)?.setAttribute("aria-hidden", "true");
-            e.at(newIndex)?.classList.add("selected");
-            e.at(newIndex)?.setAttribute("aria-hidden", "false");
-        });
+        setSlideState(index, false);
+        setSlideState(newIndex, true);
         index = newIndex;
     };
 
