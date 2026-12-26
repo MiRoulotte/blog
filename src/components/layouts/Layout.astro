@@ -1,0 +1,136 @@
+---
+import type { BaseProps } from "@models/props";
+import "@styles/globals.css";
+import { getPublicEnv } from "@utils/api";
+
+export interface Props extends BaseProps {
+    title: string;
+    description?: string | null;
+    image?: URL | string | null;
+    noIndex?: boolean;
+    keywords?: string[] | null;
+}
+
+const { id, style, class: cls } = Astro.props;
+const env = Astro.isPrerendered
+    ? {
+          host: import.meta.env.SITE ?? "https://miroulotte.es",
+          cdnHost: "https://cdn.miroulotte.es"
+      }
+    : getPublicEnv();
+
+const url = env.host;
+const lang = "es";
+const title =
+    Astro.props.title === "Mi Roulotte" ? "Mi Roulotte" : `${Astro.props.title} | Mi Roulotte`;
+const author = "Alejandro Diez Bermejo";
+const description = Astro.props.description ?? null;
+const image = Astro.props.image ? new URL(Astro.props.image, env.cdnHost) : null;
+const canonical = new URL(Astro.url.pathname, url);
+const noIndex = Astro.props.noIndex ?? false;
+const keywords = Astro.props.keywords ?? null;
+---
+
+<html {lang}>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="format-detection" content="telephone=no" />
+        <title>{title}</title>
+        {description && <meta name="description" content={description} />}
+        <meta name="author" content={author} />
+        <link rel="icon" type="image/svg+xml" href={new URL("/favicon.svg", url)} />
+        <link rel="icon" type="image/png" href={new URL("/favicon.png", url)} />
+        <link
+            rel="apple-touch-icon"
+            type="image/png"
+            href={new URL("/apple-touch-icon.png", url)}
+        />
+        <link rel="sitemap" type="application/xml" href={new URL("/sitemap.xml", url)} />
+        <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+        <meta name="color-scheme" content="light dark" />
+        <link
+            rel="preload"
+            href="/fonts/IBMPlexSans/Variable.woff2"
+            as="font"
+            type="font/woff2"
+            crossorigin="anonymous"
+        />
+        <link
+            rel="preload"
+            as="font"
+            type="font/woff2"
+            href="/fonts/IBMCarbonIcons/Regular.woff2"
+            crossorigin="anonymous"
+        />
+        <link rel="canonical" href={canonical} />
+        {noIndex ? (
+            <>
+                <meta name="robots" content="noindex, nofollow" />
+                <meta name="googlebot" content="noindex, nofollow" />
+            </>
+        ) : (
+            <>
+                <meta name="robots" content="index, follow" />
+                <meta name="googlebot" content="index, follow" />
+            </>
+        )}
+        {keywords && <meta name="keywords" content={[...new Set(keywords)].join(", ")} />}
+        <meta property="og:url" content={canonical} />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="Mi Roulotte" />
+        <meta property="og:title" content={title} />
+        <meta property="og:locale" content={lang} />
+        {description && <meta property="og:description" content={description} />}
+        {image && (
+            <>
+                <meta property="og:image" content={image} />
+                <meta property="og:image:alt" content={title} />
+            </>
+        )}
+        <meta name="twitter:card" content={image ? "summary_large_image" : "summary"} />
+        <meta name="twitter:site" content="@miroulotte" />
+        <meta name="twitter:title" content={title} />
+        {description && <meta name="twitter:description" content={description} />}
+        {image && <meta name="twitter:image" content={image} />}
+        <script>
+            (() => {
+                const sliders = document.body.querySelectorAll<HTMLInputElement>(
+                    'input[type="range"].slider'
+                );
+
+                for (const slider of sliders) {
+                    const valueCallback = (event: Event) => {
+                        const { detail } = event as CustomEvent;
+                        const value = Number(detail) || 0;
+                        const min = Number(slider.min) || 0;
+                        const max = Number(slider.max) || 100;
+
+                        slider.value = String(value);
+                        slider.style.setProperty(
+                            "--progress",
+                            `${((value - min) / (max - min)) * 100}%`
+                        );
+                    };
+                    const inputCallback = () => {
+                        slider.dispatchEvent(
+                            new CustomEvent("value", {
+                                detail: slider.value,
+                                bubbles: false,
+                                cancelable: false
+                            })
+                        );
+                    };
+
+                    slider.addEventListener("value", valueCallback);
+                    slider.addEventListener("input", inputCallback);
+                    inputCallback();
+                }
+            })();
+        </script>
+    </head>
+    <body {id} {style} class:list={cls}>
+        <slot />
+    </body>
+</html>
