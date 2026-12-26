@@ -1,0 +1,57 @@
+---
+import Layout from "@components/layouts/Layout.astro";
+import CommentsSection from "@components/modules/CommentsSection.astro";
+import ContentSection from "@components/modules/ContentSection.astro";
+import HeaderSection from "@components/modules/HeaderSection.astro";
+import StageSection from "@components/modules/StageSection.astro";
+import Footer from "@components/shared/Footer.astro";
+import Header from "@components/shared/Header.astro";
+import Main from "@components/shared/Main.astro";
+import ScrollToTop from "@components/shared/ScrollToTop.astro";
+import { getStage, getTrip, listTrips } from "@utils/api";
+
+const rawSlug = Astro.params["slug"];
+
+if (!rawSlug) return Astro.redirect("/404");
+
+const [tripSlug, stageSlug, ...rest] = rawSlug.split("/").filter(Boolean);
+
+if (!tripSlug || rest.length > 0) return Astro.redirect("/404");
+
+const [trips, trip, stage] = await Promise.all([
+    listTrips(),
+    getTrip(tripSlug),
+    stageSlug ? getStage(tripSlug, stageSlug) : Promise.resolve(null)
+]);
+
+if (!trip || (stageSlug && !stage)) return Astro.redirect("/404");
+
+const data = stage ?? trip;
+const stagesData = trip.stages.map((item) => ({
+    title: item.title,
+    image: item.cover?.url ?? null,
+    url: item.url
+}));
+---
+
+<Layout
+    title={data.title}
+    description={data.description}
+    image={data.cover?.url ?? null}
+    keywords={data.keywords}>
+    <Header {trips} />
+    <Main>
+        <HeaderSection
+            title={data.title}
+            subtitle={`${trip.name} ${new Date(trip.date).getFullYear()}`}
+            image={data.cover?.url ?? null}
+        />
+        <ContentSection content={data.content} />
+        {data.allowComments && (
+            <CommentsSection content={data.comments} tripId={trip.id} stageId={stage?.id ?? null} />
+        )}
+        <StageSection stages={stagesData} />
+    </Main>
+    <Footer />
+    <ScrollToTop />
+</Layout>

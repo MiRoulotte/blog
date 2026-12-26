@@ -1,0 +1,65 @@
+---
+import Layout from "@components/layouts/Layout.astro";
+import Footer from "@components/shared/Footer.astro";
+import Header from "@components/shared/Header.astro";
+import Main from "@components/shared/Main.astro";
+import { listTrips, unsubscribeNotifications } from "@utils/api";
+
+const token = Astro.url.searchParams.get("token")?.trim();
+const trips = await listTrips();
+
+let state: "missing" | "success" | "not_found" | "error" = "missing";
+
+if (token) {
+    try {
+        const result = await unsubscribeNotifications(token);
+
+        if (result.ok) {
+            state = "success";
+        } else if (result.status === 404) {
+            state = "not_found";
+        } else {
+            state = "error";
+        }
+    } catch (err) {
+        console.error("Failed to unsubscribe comment notifications:", err);
+        state = "error";
+    }
+}
+
+const content = {
+    missing: {
+        title: "Enlace no válido",
+        message: "No se encontró el token necesario para cancelar la suscripción a las respuestas."
+    },
+    success: {
+        title: "Suscripción cancelada",
+        message: "Ya no recibirás más correos electrónicos cuando respondan a tu comentario."
+    },
+    not_found: {
+        title: "Suscripción no encontrada",
+        message: "Es posible que ya hayas cancelado estas notificaciones anteriormente."
+    },
+    error: {
+        title: "No pudimos completar la solicitud",
+        message: "Ocurrió un error al cancelar la suscripción. Por favor, inténtalo más tarde."
+    }
+}[state];
+---
+
+<Layout title={content.title} noIndex>
+    <Header {trips} />
+    <Main class="min-h-[calc(100vh-var(--space-y)-8rem)] justify-center!">
+        <section class="flex flex-col items-start justify-start gap-[calc(var(--space)*2)]">
+            <h1 class="text-headline">{content.title}</h1>
+            <p class="text-normal max-w-xl">{content.message}</p>
+            <a
+                href="/"
+                class="button button-outline-primary mt-[calc(var(--space)*2)]"
+                tabindex="-1">
+                <span>Volver al inicio</span>
+            </a>
+        </section>
+    </Main>
+    <Footer />
+</Layout>
