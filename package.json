@@ -14,31 +14,31 @@
     "scripts": {
         "dev": "astro dev",
         "build": "astro build",
-        "preview": "astro build && wrangler dev --port 3000 --env dev",
-        "deploy": "astro build && wrangler deploy",
-        "typecheck": "astro sync && astro check",
+        "preview": "astro build && astro preview --port 3000",
+        "deploy": "astro build && cf deploy --prebuilt",
+        "typecheck": "cf workers types && astro sync && astro check",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
-        "cf-typegen": "wrangler types --env-interface=Bindings"
+        "cf-typegen": "cf workers types"
     },
     "dependencies": {
         "preact": "^11.3.0"
     },
     "devDependencies": {
         "@astrojs/check": "^0.9.12",
-        "@astrojs/cloudflare": "^14.4.11",
+        "@astrojs/cloudflare": "^15.0.0",
         "@astrojs/preact": "^6.1.7",
         "@tailwindcss/vite": "^4.3.5",
         "@types/node": "^26.6.12",
         "@types/youtube": "^0.3.0",
         "astro": "^7.5.3",
+        "cf": "^1.4.0",
         "prettier": "^3.10.3",
         "prettier-plugin-astro": "^1.1.2",
         "prettier-plugin-css-order": "^2.2.0",
         "prettier-plugin-organize-imports": "^4.3.0",
         "prettier-plugin-tailwindcss": "^0.8.1",
         "tailwindcss": "^4.3.5",
-        "typescript": "^6.0.3",
-        "wrangler": "^4.177.0"
+        "typescript": "^6.0.3"
     }
 }
