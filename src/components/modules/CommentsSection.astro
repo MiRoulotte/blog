@@ -1,0 +1,371 @@
+---
+import Comment from "@components/shared/Comments/Comment";
+import Reply from "@components/shared/Comments/Reply";
+import type { BaseProps } from "@models/props";
+import { type CommentItem, getPublicEnv } from "@utils/api";
+
+export interface Props extends BaseProps {
+    content: CommentItem[];
+    tripId: string;
+    stageId?: string | null;
+}
+
+const { content: rawContent, tripId, stageId, id, style, class: cls } = Astro.props;
+const { apiHost, turnstileSiteKey } = getPublicEnv();
+const content = [...rawContent].sort((a, b) => {
+    const timeA = new Date(a.updatedAt ?? a.createdAt).getTime();
+    const timeB = new Date(b.updatedAt ?? b.createdAt).getTime();
+
+    return timeB - timeA;
+});
+const messages: string[] = [
+    "¿Aventuras divertidas en carretera? ¡Cuéntanos todo!",
+    "¡No guardes tus risas para ti! Comparte tus travesuras sobre ruedas.",
+    "¡Estamos ansiosos por leer tus travesías en caravana! ¡Adelante, escribe tu rollo!",
+    "¡No nos dejes con la intriga! ¡Comparte tus momentos épicos sobre ruedas!",
+    "¡Toca la bocina y suelta tu imaginación! ¡Queremos escuchar tus relatos en caravana!",
+    "¡Atrévete a dejar tu marca en el asfalto con tus historias sobre ruedas!",
+    "¿Vivencias graciosas o momentos ocurrentes? ¡Compártelos con la comunidad viajera!",
+    "¡Despliega tus teclas y acelera tus historias sobre ruedas!",
+    "¿Listo para desatar tu espíritu viajero? ¡Cuéntanos qué tal te va por la ruta! "
+];
+---
+
+<section
+    {id}
+    role="region"
+    {style}
+    class:list={cls}
+    class="comments-section animation-delay-[375ms] animate-fade flex w-full flex-col items-start justify-start"
+    aria-label="Sección de comentarios">
+    <h3 class="comments-count text-headline mb-(--space)" aria-live="polite">
+        {content.length === 0
+            ? "Ningún comentario"
+            : content.length === 1
+              ? "1 comentario"
+              : `${content.length} comentarios`}
+    </h3>
+    {content.length > 0 && (
+        <div
+            role="list"
+            class="comments-list my-[calc(var(--space)*2)] flex w-full flex-col items-start justify-start gap-[calc(var(--space)*4)]">
+            {content.map(({ id, authorName, createdAt, updatedAt, content, replies }) => (
+                <Comment {id} {authorName} {createdAt} {updatedAt} {content}>
+                    {[...replies]
+                        .sort((a, b) => {
+                            const timeA = new Date(a.updatedAt ?? a.createdAt).getTime();
+                            const timeB = new Date(b.updatedAt ?? b.createdAt).getTime();
+
+                            return timeB - timeA;
+                        })
+                        .map(({ id, authorName, createdAt, updatedAt, content }) => (
+                            <Reply {id} {authorName} {createdAt} {updatedAt} {content} />
+                        ))}
+                </Comment>
+            ))}
+        </div>
+    )}
+    <form
+        action={`${apiHost}/comments`}
+        class="comments-form mt-[calc(var(--space)*4)] flex w-full flex-col items-start justify-start gap-[calc(var(--space)*2)]"
+        novalidate>
+        <input type="hidden" name="tripId" value={tripId} readonly />
+        {stageId && <input type="hidden" name="stageId" value={stageId} readonly />}
+        <label>
+            Comentario
+            <textarea
+                name="content"
+                placeholder={messages[Math.floor(Math.random() * messages.length)]}
+                class="input field-sizing-content min-h-56"
+                aria-required="true"></textarea>
+        </label>
+        <label class="max-w-xl">
+            Nombre
+            <input
+                name="authorName"
+                type="text"
+                class="input"
+                aria-required="true"
+                autocomplete="name"
+            />
+        </label>
+        <label class="max-w-xl">
+            Correo electrónico
+            <input name="email" type="email" class="input" autocomplete="email" />
+        </label>
+        <label class="mt-[calc(var(--space)*2)]">
+            <input name="notify" type="checkbox" class="checkbox" checked />
+            Deseo recibir notificaciones por correo electrónico si alguien responde a mi comentario.
+        </label>
+        <label class="mb-[calc(var(--space)*4)]">
+            <input name="acceptPrivacy" type="checkbox" class="checkbox" aria-required="true" />
+            <span>
+                He leído y acepto la{" "}
+                <a href="/politica-privacidad" target="_blank" class="underline" tabindex="-1">
+                    política de privacidad
+                </a>
+                .
+            </span>
+        </label>
+        {turnstileSiteKey && (
+            <div class="cf-turnstile mb-[calc(var(--space)*2)]" data-sitekey={turnstileSiteKey} />
+        )}
+        <input
+            class="submit-comment button button-outline-primary self-end"
+            type="submit"
+            value="Enviar comentario"
+        />
+    </form>
+</section>
+
+{turnstileSiteKey && (
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer is:inline />
+)}
+
+<script>
+    import { mount as mountComment, MountReplyBanner } from "@components/shared/Comments/Comment";
+    import { mount as mountReply } from "@components/shared/Comments/Reply";
+
+    const counter = document.body.querySelector<HTMLHeadingElement>(".comments-count")!;
+    let commentsList = document.body.querySelector<HTMLDivElement>(".comments-list");
+    const form = document.body.querySelector<HTMLFormElement>(".comments-form")!;
+    const fields = {
+        tripId: form.querySelector<HTMLInputElement>('input[name="tripId"]')!,
+        stageId: form.querySelector<HTMLInputElement>('input[name="stageId"]'),
+        authorName: form.querySelector<HTMLInputElement>('input[name="authorName"]')!,
+        email: form.querySelector<HTMLInputElement>('input[name="email"]')!,
+        content: form.querySelector<HTMLTextAreaElement>('textarea[name="content"]')!,
+        notify: form.querySelector<HTMLInputElement>('input[name="notify"]')!,
+        acceptPrivacy: form.querySelector<HTMLInputElement>('input[name="acceptPrivacy"]')!
+    };
+    const submitButton = form.querySelector<HTMLInputElement>('input[type="submit"]')!;
+
+    // Comments reply button
+    const attachReplyButton = (comment: Element) => {
+        const header = comment.querySelector("& > .comment-header");
+
+        if (!header || header.querySelector(".reply")) return;
+
+        const button = header.appendChild(document.createElement("button"));
+
+        button.type = "button";
+        button.innerHTML = '<i class="ibm-reply text-sm" aria-hidden="true"></i>';
+        button.title = "Responder";
+        button.classList.add(
+            "reply",
+            "button",
+            "button-fill-accent",
+            "absolute",
+            "top-2",
+            "right-2",
+            "h-8",
+            "min-h-0",
+            "w-8",
+            "min-w-0",
+            "p-0",
+            "transition-[opacity,background-color]",
+            "group-hover:opacity-100",
+            "md:opacity-0"
+        );
+        button.setAttribute("aria-label", "Responder a este comentario");
+        button.onclick = () =>
+            MountReplyBanner(comment.id, header.querySelector("& > strong")!.textContent ?? "");
+    };
+
+    for (const comment of commentsList?.children ?? []) {
+        attachReplyButton(comment);
+    }
+
+    // Form validation
+    type FormField = HTMLInputElement | HTMLTextAreaElement;
+    const touched = new WeakMap<HTMLElement, boolean>();
+    const rules: Record<string, (field: FormField) => string | true> = {
+        authorName: (f) => (f.value.trim().length > 0 ? true : "El nombre es obligatorio"),
+        content: (f) => (f.value.trim().length > 0 ? true : "El comentario es obligatorio"),
+        email: (f) => {
+            if (!fields.notify.checked) return true;
+            return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/i.test(f.value.trim())
+                ? true
+                : "Es necesario un correo electrónico válido para recibir las notificaciones";
+        }
+    };
+
+    const validateField = (field: FormField) => {
+        const isCheckbox = field instanceof HTMLInputElement && field.type === "checkbox";
+        const value = isCheckbox ? field.checked : field.value.trim();
+
+        clearError(field);
+        if (!touched.get(field) && !isCheckbox) return;
+        if (field === fields.notify) {
+            fields.email.disabled = !value;
+            if (!value) clearError(fields.email);
+            validateField(fields.email);
+            return;
+        }
+        if (field === fields.acceptPrivacy) {
+            submitButton.disabled = !value;
+            return;
+        }
+        if (rules[field.name]) {
+            const res = rules[field.name](field);
+
+            if (res !== true) setError(field, res);
+        }
+    };
+
+    const setError = (field: FormField, message: string) => {
+        if (field.parentElement) field.parentElement.setAttribute("data-error", message);
+        field.setAttribute("aria-invalid", "true");
+        field.setCustomValidity(" ");
+        field.reportValidity();
+    };
+
+    const clearError = (field: FormField) => {
+        field.setCustomValidity("");
+        field.removeAttribute("aria-invalid");
+        if (field.parentElement) field.parentElement.removeAttribute("data-error");
+        field.reportValidity();
+    };
+
+    const reset = () => {
+        form.querySelector("& > .reply-banner")?.remove();
+        form.reset();
+        fields.email.disabled = false;
+        submitButton.disabled = true;
+        const turnstile = (window as unknown as { turnstile?: { reset?: () => void } }).turnstile;
+        turnstile?.reset?.();
+    };
+
+    const blurCallback = (e: Event) => {
+        const element = e.currentTarget as FormField;
+
+        touched.set(element, true);
+        validateField(element);
+    };
+
+    const inputCallback = (e: Event) => {
+        const element = e.currentTarget as FormField;
+
+        validateField(element);
+    };
+
+    const trackedFields = Object.values(fields).filter((field): field is FormField =>
+        Boolean(field)
+    );
+
+    for (const field of trackedFields) {
+        touched.set(field, false);
+        field.addEventListener("blur", blurCallback);
+        field.addEventListener("input", inputCallback);
+    }
+
+    // Form submit
+    const submitCallback = (e: SubmitEvent) => {
+        e.preventDefault();
+        for (const field of trackedFields) {
+            touched.set(field, true);
+            validateField(field);
+        }
+        if (form.checkValidity()) {
+            submitButton.disabled = true;
+            submit(new FormData(form));
+        }
+    };
+
+    submitButton.disabled = true;
+    form.addEventListener("submit", submitCallback);
+
+    async function submit(formData: FormData) {
+        const parentId = formData.get("parentId")?.toString().trim() || undefined;
+        const emailRaw = fields.notify.checked
+            ? formData.get("email")?.toString().trim()
+            : undefined;
+        const turnstileToken =
+            formData.get("cf-turnstile-response")?.toString().trim() || undefined;
+
+        const endpoint = parentId
+            ? `${form.action}/${encodeURIComponent(parentId)}/replies`
+            : form.action;
+
+        const payload = parentId
+            ? {
+                  authorName: formData.get("authorName")?.toString().trim() ?? "",
+                  content: formData.get("content")?.toString().trim() ?? "",
+                  ...(emailRaw ? { email: emailRaw } : {}),
+                  ...(turnstileToken ? { turnstileToken } : {})
+              }
+            : {
+                  tripId: formData.get("tripId")?.toString().trim() ?? "",
+                  ...(fields.stageId?.value ? { stageId: fields.stageId.value } : {}),
+                  authorName: formData.get("authorName")?.toString().trim() ?? "",
+                  content: formData.get("content")?.toString().trim() ?? "",
+                  ...(emailRaw ? { email: emailRaw } : {}),
+                  ...(turnstileToken ? { turnstileToken } : {})
+              };
+
+        try {
+            const res = await fetch(endpoint, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            if (res.status !== 201) {
+                alert(
+                    "No hemos podido publicar tu comentario. Por favor, vuelve a intentarlo más tarde."
+                );
+                submitButton.disabled = false;
+                return;
+            }
+
+            const created = (await res.json()) as {
+                id: string;
+                authorName: string;
+                content: string;
+                createdAt: string;
+                updatedAt: string | null;
+            };
+
+            reset();
+
+            if (parentId) {
+                const parentComment = commentsList?.querySelector<HTMLDivElement>(
+                    `#${CSS.escape(parentId)}`
+                );
+                const repliesList =
+                    parentComment?.querySelector<HTMLDivElement>(".comment-replies");
+
+                repliesList?.insertBefore(mountReply(created), repliesList.firstChild);
+            } else {
+                if (!commentsList) {
+                    commentsList = document.body
+                        .querySelector(".comments-section")!
+                        .insertBefore(document.createElement("div"), form);
+                    commentsList.classList.add(
+                        "comments-list",
+                        "my-[calc(var(--space)*2)]",
+                        "flex",
+                        "w-full",
+                        "flex-col",
+                        "items-start",
+                        "justify-start",
+                        "gap-[calc(var(--space)*4)]"
+                    );
+                }
+
+                const commentNode = mountComment(created);
+                attachReplyButton(commentNode);
+                commentsList.insertBefore(commentNode, commentsList.firstChild);
+                counter.innerText =
+                    commentsList.children.length === 1
+                        ? "1 comentario"
+                        : `${commentsList.children.length} comentarios`;
+            }
+        } catch {
+            alert(
+                "No hemos podido publicar tu comentario. Por favor, vuelve a intentarlo más tarde."
+            );
+            submitButton.disabled = false;
+        }
+    }
+</script>

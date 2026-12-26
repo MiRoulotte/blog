@@ -1,0 +1,172 @@
+---
+import type { BaseProps } from "@models/props";
+import { toRelativePath } from "@utils/api";
+
+export interface Props extends BaseProps {
+    stages: {
+        title?: string;
+        image?: string | null;
+        url: string;
+    }[];
+}
+
+const { stages, id, style, class: cls } = Astro.props;
+const normalizePath = (value: string) => toRelativePath(value).replace(/\/+$/, "") || "/";
+const currentPath = normalizePath(Astro.url.pathname);
+const normalizedStages = stages.map((stage) => ({
+    ...stage,
+    url: normalizePath(stage.url)
+}));
+const currentStage = normalizedStages.findIndex(({ url }) => currentPath === url);
+---
+
+{currentStage === -1 ? (
+    <>
+        <section
+            {id}
+            role="navigation"
+            {style}
+            class:list={cls}
+            class="stage-section animation-delay-[375ms] animate-fade flex w-full flex-col items-start justify-start gap-[calc(var(--space)*4)]"
+            aria-label="Selección de etapas del viaje">
+            <div
+                id="stages-scroll-container"
+                class="scroll scrollbar-hidden relative -left-(--space-x) w-[calc(var(--space-x)*2+100%)] snap-x snap-mandatory scroll-px-(--space-x) overflow-x-scroll scroll-smooth"
+                tabindex="-1">
+                <div class="stages flex w-max flex-row items-start justify-start gap-[calc(var(--space)*4)] px-(--space-x)">
+                    {normalizedStages.map(({ title, image, url }) => (
+                        <a href={url} class="card snap-start" tabindex="-1">
+                            <div class="image">
+                                {image && (
+                                    <img
+                                        src={image}
+                                        alt={title}
+                                        decoding="async"
+                                        class="img"
+                                        aria-hidden="true"
+                                    />
+                                )}
+                            </div>
+                            <span class="caption">{title}</span>
+                        </a>
+                    ))}
+                </div>
+            </div>
+            <div class="controls flex w-full flex-row items-center justify-end max-md:justify-start">
+                <button
+                    class="button prev button-fill-primary"
+                    aria-label="Ir a la etapa anterior"
+                    aria-controls="stages-scroll-container"
+                    tabindex="-1">
+                    <i class="ibm-chevron-left" aria-hidden="true" />
+                </button>
+                <button
+                    class="button next button-fill-primary"
+                    aria-label="Ir a la etapa siguiente"
+                    aria-controls="stages-scroll-container"
+                    tabindex="-1">
+                    <i class="ibm-chevron-right" aria-hidden="true" />
+                </button>
+            </div>
+        </section>
+        <script>
+            const container = document.body.querySelector<HTMLDivElement>(
+                ".stage-section > .scroll"
+            )!;
+            const cards = [...container.querySelectorAll<HTMLAnchorElement>(".card")];
+
+            const clickCallbackPrev = () => {
+                const scrollLeft = container.scrollLeft;
+                const scrollPadding = parseFloat(getComputedStyle(container).scrollPaddingInline);
+                const prevCard = cards.findLast(
+                    ({ offsetLeft }) => offsetLeft - scrollLeft < scrollPadding - 2
+                );
+
+                if (prevCard) {
+                    container.scrollTo({
+                        left: prevCard.offsetLeft - scrollPadding,
+                        behavior: "smooth"
+                    });
+                }
+            };
+            const clickCallbackNext = () => {
+                const scrollLeft = container.scrollLeft;
+                const scrollPadding = parseFloat(getComputedStyle(container).scrollPaddingInline);
+                const nextCard = cards.find(
+                    ({ offsetLeft }) => offsetLeft - scrollLeft > scrollPadding + 2
+                );
+
+                if (nextCard) {
+                    container.scrollTo({
+                        left: nextCard.offsetLeft - scrollPadding,
+                        behavior: "smooth"
+                    });
+                }
+            };
+
+            document.body
+                .querySelector<HTMLButtonElement>(".stage-section > .controls .prev")!
+                .addEventListener("click", clickCallbackPrev);
+            document.body
+                .querySelector<HTMLButtonElement>(".stage-section > .controls .next")!
+                .addEventListener("click", clickCallbackNext);
+        </script>
+    </>
+) : (
+    <section
+        {id}
+        role="navigation"
+        {style}
+        class:list={cls}
+        class="stage-section animation-delay-[375ms] animate-fade flex w-full flex-row items-center justify-between max-md:justify-start"
+        aria-label="Navegación entre etapas">
+        {currentStage > 0 ? (
+            <a
+                href={normalizedStages[currentStage - 1]!.url}
+                class="button prev button-fill-primary"
+                aria-label="Ir a la etapa anterior"
+                tabindex="-1">
+                <i class="ibm-chevron-left" aria-hidden="true" />
+            </a>
+        ) : (
+            <a
+                href={currentPath.split("/").slice(0, -1).join("/") || "/"}
+                class="button home button-fill-primary"
+                aria-label="Volver al índice del viaje"
+                tabindex="-1">
+                <i class="ibm-home" aria-hidden="true" />
+            </a>
+        )}
+        <div class="stages flex flex-row flex-wrap items-center justify-center">
+            {normalizedStages.map(({ url }, i) =>
+                currentStage !== i ? (
+                    <a
+                        href={url}
+                        class="button button-muted font-semibold max-md:hidden"
+                        aria-label={`Ir a la etapa ${i + 1}`}
+                        tabindex="-1">
+                        {i + 1}
+                    </a>
+                ) : (
+                    <span
+                        class="button button-primary cursor-default font-semibold"
+                        aria-current="page"
+                        aria-label={`Etapa actual ${i + 1}`}>
+                        {i + 1}
+                    </span>
+                )
+            )}
+        </div>
+        {currentStage < normalizedStages.length - 1 ? (
+            <a
+                href={normalizedStages[currentStage + 1]!.url}
+                class="button next button-fill-primary"
+                aria-label="Ir a la etapa siguiente"
+                tabindex="-1">
+                <i class="ibm-chevron-right" aria-hidden="true" />
+            </a>
+        ) : (
+            <div class="w-14" aria-hidden="true" />
+        )}
+    </section>
+)}
