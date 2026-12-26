@@ -68,6 +68,7 @@ const messages: string[] = [
     <form
         action={`${apiHost}/comments`}
         class="comments-form mt-[calc(var(--space)*4)] flex w-full flex-col items-start justify-start gap-[calc(var(--space)*2)]"
+        data-turnstile-configured={turnstileSiteKey ? "true" : "false"}
         novalidate>
         <input type="hidden" name="tripId" value={tripId} readonly />
         {stageId && <input type="hidden" name="stageId" value={stageId} readonly />}
@@ -97,19 +98,38 @@ const messages: string[] = [
             <input name="notify" type="checkbox" class="checkbox" checked />
             Deseo recibir notificaciones por correo electrónico si alguien responde a mi comentario.
         </label>
-        <label class="mb-[calc(var(--space)*4)]">
+        <label class="mb-[calc(var(--space)*2)]">
             <input name="acceptPrivacy" type="checkbox" class="checkbox" aria-required="true" />
             <span>
                 He leído y acepto la{" "}
-                <a href="/politica-privacidad" target="_blank" class="underline" tabindex="-1">
+                <a
+                    href="/politica-privacidad"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="underline">
                     política de privacidad
                 </a>
                 .
             </span>
         </label>
-        {turnstileSiteKey && (
-            <div class="cf-turnstile mb-[calc(var(--space)*2)]" data-sitekey={turnstileSiteKey} />
+        {turnstileSiteKey ? (
+            <div
+                class="cf-turnstile mb-[calc(var(--space)*2)]"
+                data-sitekey={turnstileSiteKey}
+                data-theme="auto"
+                data-callback="onMiRoulotteTurnstile"
+                data-expired-callback="onMiRoulotteTurnstileExpired"
+                data-error-callback="onMiRoulotteTurnstileExpired"
+            />
+        ) : (
+            <p class="turnstile-error text-label text-error mb-[calc(var(--space)*2)]" role="alert">
+                La verificación de seguridad (Turnstile) no está configurada. No se pueden publicar
+                comentarios en este momento.
+            </p>
         )}
+        <p
+            class="comments-error text-label text-error mb-[calc(var(--space)*2)] hidden"
+            role="alert"></p>
         <input
             class="submit-comment button button-outline-primary self-end"
             type="submit"
@@ -126,9 +146,17 @@ const messages: string[] = [
     import { mount as mountComment, MountReplyBanner } from "@components/shared/Comments/Comment";
     import { mount as mountReply } from "@components/shared/Comments/Reply";
 
+    type TurnstileWindow = Window & {
+        turnstile?: { reset?: () => void };
+        onMiRoulotteTurnstile?: (token: string) => void;
+        onMiRoulotteTurnstileExpired?: () => void;
+    };
+
     const counter = document.body.querySelector<HTMLHeadingElement>(".comments-count")!;
     let commentsList = document.body.querySelector<HTMLDivElement>(".comments-list");
     const form = document.body.querySelector<HTMLFormElement>(".comments-form")!;
+    const formError = form.querySelector<HTMLParagraphElement>(".comments-error")!;
+    const turnstileConfigured = form.dataset.turnstileConfigured === "true";
     const fields = {
         tripId: form.querySelector<HTMLInputElement>('input[name="tripId"]')!,
         stageId: form.querySelector<HTMLInputElement>('input[name="stageId"]'),
@@ -139,6 +167,34 @@ const messages: string[] = [
         acceptPrivacy: form.querySelector<HTMLInputElement>('input[name="acceptPrivacy"]')!
     };
     const submitButton = form.querySelector<HTMLInputElement>('input[type="submit"]')!;
+    let turnstileToken = "";
+    let submitting = false;
+
+    const showFormError = (message: string) => {
+        formError.textContent = message;
+        formError.classList.remove("hidden");
+    };
+
+    const clearFormError = () => {
+        formError.textContent = "";
+        formError.classList.add("hidden");
+    };
+
+    const updateSubmitState = () => {
+        submitButton.disabled =
+            submitting || !turnstileConfigured || !turnstileToken || !fields.acceptPrivacy.checked;
+    };
+
+    const win = window as TurnstileWindow;
+    win.onMiRoulotteTurnstile = (token: string) => {
+        turnstileToken = token.trim();
+        clearFormError();
+        updateSubmitState();
+    };
+    win.onMiRoulotteTurnstileExpired = () => {
+        turnstileToken = "";
+        updateSubmitState();
+    };
 
     // Comments reply button
     const attachReplyButton = (comment: Element) => {
@@ -190,6 +246,18 @@ const messages: string[] = [
         }
     };
 
+    const setError = (field: FormField, message: string) => {
+        if (field.parentElement) field.parentElement.setAttribute("data-error", message);
+        field.setAttribute("aria-invalid", "true");
+        field.setCustomValidity(" ");
+    };
+
+    const clearError = (field: FormField) => {
+        field.setCustomValidity("");
+        field.removeAttribute("aria-invalid");
+        if (field.parentElement) field.parentElement.removeAttribute("data-error");
+    };
+
     const validateField = (field: FormField) => {
         const isCheckbox = field instanceof HTMLInputElement && field.type === "checkbox";
         const value = isCheckbox ? field.checked : field.value.trim();
@@ -203,7 +271,7 @@ const messages: string[] = [
             return;
         }
         if (field === fields.acceptPrivacy) {
-            submitButton.disabled = !value;
+            updateSubmitState();
             return;
         }
         if (rules[field.name]) {
@@ -213,27 +281,14 @@ const messages: string[] = [
         }
     };
 
-    const setError = (field: FormField, message: string) => {
-        if (field.parentElement) field.parentElement.setAttribute("data-error", message);
-        field.setAttribute("aria-invalid", "true");
-        field.setCustomValidity(" ");
-        field.reportValidity();
-    };
-
-    const clearError = (field: FormField) => {
-        field.setCustomValidity("");
-        field.removeAttribute("aria-invalid");
-        if (field.parentElement) field.parentElement.removeAttribute("data-error");
-        field.reportValidity();
-    };
-
     const reset = () => {
         form.querySelector("& > .reply-banner")?.remove();
         form.reset();
         fields.email.disabled = false;
-        submitButton.disabled = true;
-        const turnstile = (window as unknown as { turnstile?: { reset?: () => void } }).turnstile;
-        turnstile?.reset?.();
+        turnstileToken = "";
+        clearFormError();
+        win.turnstile?.reset?.();
+        updateSubmitState();
     };
 
     const blurCallback = (e: Event) => {
@@ -262,26 +317,37 @@ const messages: string[] = [
     // Form submit
     const submitCallback = (e: SubmitEvent) => {
         e.preventDefault();
+        clearFormError();
+
         for (const field of trackedFields) {
             touched.set(field, true);
             validateField(field);
         }
+
+        const formData = new FormData(form);
+        const token = turnstileToken || formData.get("cf-turnstile-response")?.toString().trim();
+
+        if (!turnstileConfigured || !token) {
+            showFormError("Completa la verificación de seguridad antes de publicar tu comentario.");
+            updateSubmitState();
+            return;
+        }
+
         if (form.checkValidity()) {
-            submitButton.disabled = true;
-            submit(new FormData(form));
+            submitting = true;
+            updateSubmitState();
+            submit(formData, token);
         }
     };
 
-    submitButton.disabled = true;
+    updateSubmitState();
     form.addEventListener("submit", submitCallback);
 
-    async function submit(formData: FormData) {
+    async function submit(formData: FormData, token: string) {
         const parentId = formData.get("parentId")?.toString().trim() || undefined;
         const emailRaw = fields.notify.checked
             ? formData.get("email")?.toString().trim()
             : undefined;
-        const turnstileToken =
-            formData.get("cf-turnstile-response")?.toString().trim() || undefined;
 
         const endpoint = parentId
             ? `${form.action}/${encodeURIComponent(parentId)}/replies`
@@ -291,16 +357,16 @@ const messages: string[] = [
             ? {
                   authorName: formData.get("authorName")?.toString().trim() ?? "",
                   content: formData.get("content")?.toString().trim() ?? "",
-                  ...(emailRaw ? { email: emailRaw } : {}),
-                  ...(turnstileToken ? { turnstileToken } : {})
+                  turnstileToken: token,
+                  ...(emailRaw ? { email: emailRaw } : {})
               }
             : {
                   tripId: formData.get("tripId")?.toString().trim() ?? "",
                   ...(fields.stageId?.value ? { stageId: fields.stageId.value } : {}),
                   authorName: formData.get("authorName")?.toString().trim() ?? "",
                   content: formData.get("content")?.toString().trim() ?? "",
-                  ...(emailRaw ? { email: emailRaw } : {}),
-                  ...(turnstileToken ? { turnstileToken } : {})
+                  turnstileToken: token,
+                  ...(emailRaw ? { email: emailRaw } : {})
               };
 
         try {
@@ -311,10 +377,11 @@ const messages: string[] = [
             });
 
             if (res.status !== 201) {
-                alert(
+                turnstileToken = "";
+                win.turnstile?.reset?.();
+                showFormError(
                     "No hemos podido publicar tu comentario. Por favor, vuelve a intentarlo más tarde."
                 );
-                submitButton.disabled = false;
                 return;
             }
 
@@ -362,10 +429,14 @@ const messages: string[] = [
                         : `${commentsList.children.length} comentarios`;
             }
         } catch {
-            alert(
+            turnstileToken = "";
+            win.turnstile?.reset?.();
+            showFormError(
                 "No hemos podido publicar tu comentario. Por favor, vuelve a intentarlo más tarde."
             );
-            submitButton.disabled = false;
+        } finally {
+            submitting = false;
+            updateSubmitState();
         }
     }
 </script>

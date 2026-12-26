@@ -17,7 +17,7 @@ const getYoutubeId = (url: string) => {
 
         if (params.includes("watch")) {
             return urlObject.searchParams.get("v");
-        } else if (params.includes("shorts")) {
+        } else if (params.includes("shorts") || params.includes("embed")) {
             return params.at(-1) ?? null;
         } else if (params.includes("playlist")) {
             return urlObject.searchParams.get("list");
@@ -83,8 +83,7 @@ if (youtubeId && (!title || !thumbnail)) {
         </span>
         <button
             class="player-state button button-fill-primary absolute top-1/2 left-1/2 h-20 max-h-none w-20 -translate-1/2 rounded-full p-0 transition-[background-color,scale,opacity] group-data-hidden/alt:opacity-0 hover:scale-110"
-            aria-label="Reproducir video"
-            tabindex="-1">
+            aria-label="Reproducir video">
             <i
                 class="ibm-play-filled-alt group-data-[state=buffering]:hidden group-data-[state=ended]:hidden group-data-[state=playing]:hidden"
                 aria-hidden="true"></i>
@@ -117,8 +116,7 @@ if (youtubeId && (!title || !thumbnail)) {
         aria-label="Controles del reproductor">
         <button
             class="player-state button button-primary relative h-14 w-14 p-0"
-            aria-label="Cambiar estado del video"
-            tabindex="-1">
+            aria-label="Cambiar estado del video">
             <i
                 class="ibm-play-filled-alt group-data-[state=buffering]:hidden group-data-[state=ended]:hidden group-data-[state=playing]:hidden"
                 aria-hidden="true"></i>
@@ -149,8 +147,7 @@ if (youtubeId && (!title || !thumbnail)) {
         <div class="options flex h-14 flex-row items-center justify-start px-2">
             <button
                 class="screen group/alt button button-primary group h-10 min-h-0 w-10 min-w-0 p-0"
-                aria-label="Pantalla completa"
-                tabindex="-1">
+                aria-label="Pantalla completa">
                 <i class="ibm-maximize group-data-maximized/alt:hidden" aria-hidden="true"></i>
                 <i class="ibm-minimize group-not-data-maximized/alt:hidden" aria-hidden="true"></i>
             </button>
@@ -251,7 +248,7 @@ if (youtubeId && (!title || !thumbnail)) {
 
                     if (params.includes("watch")) {
                         return urlObject.searchParams.get("v");
-                    } else if (params.includes("shorts")) {
+                    } else if (params.includes("shorts") || params.includes("embed")) {
                         return params.at(-1) ?? null;
                     } else if (params.includes("playlist")) {
                         return urlObject.searchParams.get("list");
@@ -347,12 +344,40 @@ if (youtubeId && (!title || !thumbnail)) {
                 return player;
             }
 
+            private whenYouTubeReady(callback: () => void) {
+                const win = window as unknown as {
+                    YT?: typeof YT;
+                    onYouTubeIframeAPIReady?: () => void;
+                    __miRoulotteYtCallbacks?: Array<() => void>;
+                };
+
+                if (win.YT?.Player) {
+                    callback();
+                    return;
+                }
+
+                win.__miRoulotteYtCallbacks = win.__miRoulotteYtCallbacks ?? [];
+                win.__miRoulotteYtCallbacks.push(callback);
+
+                if (win.__miRoulotteYtCallbacks.length === 1) {
+                    const prev = win.onYouTubeIframeAPIReady;
+                    win.onYouTubeIframeAPIReady = () => {
+                        prev?.();
+                        const queue = win.__miRoulotteYtCallbacks ?? [];
+                        win.__miRoulotteYtCallbacks = [];
+                        for (const fn of queue) fn();
+                    };
+                }
+            }
+
             play() {
                 if (this.type === "native") {
-                    this.nativePlayer!.play();
+                    this.nativePlayer!.play().catch(() => {});
                 } else if (this.type === "youtube") {
                     if (this.youtubePlayer instanceof HTMLSourceElement) {
-                        this.initIframe((e) => e.playVideo());
+                        this.whenYouTubeReady(() => {
+                            this.initIframe((e) => e.playVideo());
+                        });
                     } else {
                         this.youtubePlayer!.playVideo();
                     }
@@ -364,7 +389,9 @@ if (youtubeId && (!title || !thumbnail)) {
                     this.nativePlayer!.pause();
                 } else if (this.type === "youtube") {
                     if (this.youtubePlayer instanceof HTMLSourceElement) {
-                        this.initIframe((e) => e.pauseVideo());
+                        this.whenYouTubeReady(() => {
+                            this.initIframe((e) => e.pauseVideo());
+                        });
                     } else {
                         this.youtubePlayer!.pauseVideo();
                     }
@@ -399,7 +426,9 @@ if (youtubeId && (!title || !thumbnail)) {
 
             toggleState() {
                 if (this.type === "youtube" && this.youtubePlayer instanceof HTMLSourceElement) {
-                    this.initIframe((e) => e.playVideo());
+                    this.whenYouTubeReady(() => {
+                        this.initIframe((e) => e.playVideo());
+                    });
                 } else {
                     switch (this.getState()) {
                         case "ended":
@@ -528,22 +557,22 @@ if (youtubeId && (!title || !thumbnail)) {
         const showControls = (
             video: (typeof videos)[number],
             timeout?: ReturnType<typeof setTimeout> | null
-        ) => {
+        ): null => {
             video.controls.container.removeAttribute("data-hidden");
             if (timeout) {
                 clearTimeout(timeout);
-                timeout = null;
             }
+            return null;
         };
         const hideControls = (
             video: (typeof videos)[number],
             timeout?: ReturnType<typeof setTimeout> | null
-        ) => {
+        ): null => {
             video.controls.container.setAttribute("data-hidden", "");
             if (timeout) {
                 clearTimeout(timeout);
-                timeout = null;
             }
+            return null;
         };
         const hideControlsWithTimeout = (
             video: (typeof videos)[number],
@@ -556,14 +585,10 @@ if (youtubeId && (!title || !thumbnail)) {
                 if (state === "playing") {
                     hideControls(video);
                 }
-                if (timeout) {
-                    clearTimeout(timeout);
-                    timeout = null;
-                }
             }, 2500);
         };
         const changeScreenState = (video: (typeof videos)[number]) => {
-            if (document.fullscreenElement) {
+            if (document.fullscreenElement === video.container) {
                 video.controls.screen.setAttribute("data-maximized", "");
             } else {
                 video.controls.screen.removeAttribute("data-maximized");
@@ -610,7 +635,7 @@ if (youtubeId && (!title || !thumbnail)) {
                 showPreview(video);
                 // Hide controls
                 video.container.removeEventListener("mousemove", mousemoveCallback);
-                hideControls(video, timeout);
+                timeout = hideControls(video, timeout);
                 // Change player state
                 changePlayerState(video, "ended");
             };
@@ -627,7 +652,7 @@ if (youtubeId && (!title || !thumbnail)) {
             video.controller.onPaused = () => {
                 // Show controls
                 video.container.removeEventListener("mousemove", mousemoveCallback);
-                showControls(video, timeout);
+                timeout = showControls(video, timeout);
                 // Change player state
                 changePlayerState(video, "paused");
             };

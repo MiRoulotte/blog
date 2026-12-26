@@ -12,13 +12,14 @@ const { url, caption, id, style, class: cls } = Astro.props;
 <figure
     {id}
     role="button"
+    tabindex="0"
     {style}
     class:list={cls}
     class="image bg-muted group relative h-auto w-auto cursor-pointer overflow-hidden select-none"
     aria-label={caption ? `Ampliar imagen: ${caption}` : "Ampliar imagen"}>
     <img
         src={url}
-        alt={caption}
+        alt={caption ?? ""}
         loading="lazy"
         decoding="async"
         class:list={{
@@ -44,8 +45,7 @@ const { url, caption, id, style, class: cls } = Astro.props;
         const img = image.querySelector<HTMLImageElement>(".img")!.src;
         const caption = image.querySelector<HTMLElement>(".caption")?.innerText;
 
-        const clickCallback = () => {
-            // Hide current lightbox
+        const openLightbox = () => {
             const lightbox = document.body.querySelector<HTMLDivElement>(".lightbox");
 
             if (lightbox) {
@@ -53,11 +53,18 @@ const { url, caption, id, style, class: cls } = Astro.props;
                 document.body.style.overflow = "";
             }
 
-            // Mount lightbox
             document.body.appendChild(mount({ url: img, caption }));
             document.body.style.overflow = "hidden";
         };
 
-        image.addEventListener("click", clickCallback);
+        const keydownCallback = (event: KeyboardEvent) => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                openLightbox();
+            }
+        };
+
+        image.addEventListener("click", openLightbox);
+        image.addEventListener("keydown", keydownCallback);
     }
 </script>

@@ -7,6 +7,7 @@ export interface Props extends BaseProps {
     title: string;
     description?: string | null;
     image?: URL | string | null;
+    type?: "website" | "article";
     noIndex?: boolean;
     keywords?: string[] | null;
 }
@@ -21,6 +22,8 @@ const env = Astro.isPrerendered
 
 const url = env.host;
 const lang = "es";
+const ogLocale = "es_ES";
+const ogType = Astro.props.type ?? "website";
 const title =
     Astro.props.title === "Mi Roulotte" ? "Mi Roulotte" : `${Astro.props.title} | Mi Roulotte`;
 const author = "Alejandro Diez Bermejo";
@@ -29,6 +32,7 @@ const image = Astro.props.image ? new URL(Astro.props.image, env.cdnHost) : null
 const canonical = new URL(Astro.url.pathname, url);
 const noIndex = Astro.props.noIndex ?? false;
 const keywords = Astro.props.keywords ?? null;
+const showCdnPreconnect = new URL(env.cdnHost).origin !== new URL(url).origin;
 ---
 
 <html {lang}>
@@ -50,6 +54,7 @@ const keywords = Astro.props.keywords ?? null;
         <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
         <meta name="color-scheme" content="light dark" />
+        {showCdnPreconnect && <link rel="preconnect" href={env.cdnHost} crossorigin="anonymous" />}
         <link
             rel="preload"
             href="/fonts/IBMPlexSans/Variable.woff2"
@@ -78,10 +83,10 @@ const keywords = Astro.props.keywords ?? null;
         )}
         {keywords && <meta name="keywords" content={[...new Set(keywords)].join(", ")} />}
         <meta property="og:url" content={canonical} />
-        <meta property="og:type" content="website" />
+        <meta property="og:type" content={ogType} />
         <meta property="og:site_name" content="Mi Roulotte" />
         <meta property="og:title" content={title} />
-        <meta property="og:locale" content={lang} />
+        <meta property="og:locale" content={ogLocale} />
         {description && <meta property="og:description" content={description} />}
         {image && (
             <>
