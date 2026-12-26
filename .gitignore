@@ -27,5 +27,6 @@ pnpm-debug.log*
 .vscode/
 .idea/
 
-# wrangler files
+# cloudflare / wrangler files
+.cloudflare/
 .wrangler/

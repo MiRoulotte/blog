@@ -3,7 +3,7 @@
     "include": [".astro/types.d.ts", "**/*"],
     "exclude": ["node_modules", "build", "dist"],
     "compilerOptions": {
-        "types": ["./worker-configuration.d.ts", "node", "youtube"],
+        "types": ["./.cloudflare/types/index.d.ts", "node", "youtube"],
         "paths": {
             "@components/*": ["./src/components/*"],
             "@models/*": ["./src/models/*"],

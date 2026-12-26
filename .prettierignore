@@ -3,5 +3,5 @@ build/
 dist/
 .astro/
 .wrangler/
+.cloudflare/
 package-lock.json
-worker-configuration.d.ts
